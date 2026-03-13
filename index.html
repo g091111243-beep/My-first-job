@@ -43,6 +43,7 @@
                 <span class="header-tooltip">Եթե ցանկանում ես իմանալ ավելին, ապա բացիր կողպեքները</span>
             </span>
         </p>
+        <div id="user-welcome" class="user-welcome-bar"></div>
         <div class="header-line"></div>
     </header>
 
@@ -101,19 +102,38 @@
         <div class="modal-card">
             <h2>Գրանցում</h2>
             <p>Մուտքագրեք ձեր տվյալները խաղը սկսելու համար</p>
-            <form id="reg-form"
-                onsubmit="event.preventDefault(); userManager.register(this.name.value, this.surname.value, this.age.value);">
-                <div class="form-group">
-                    <input type="text" name="name" placeholder="Անուն" required autocomplete="off">
-                </div>
-                <div class="form-group">
-                    <input type="text" name="surname" placeholder="Ազգանուն" required autocomplete="off">
-                </div>
-                <div class="form-group">
-                    <input type="number" name="age" placeholder="Տարիք" required min="5" max="99">
-                </div>
-                <button type="submit" class="btn btn-primary">Սկսել</button>
-            </form>
+            
+            <div id="reg-fields" style="width: 100%;">
+                <form id="reg-form"
+                    onsubmit="event.preventDefault(); userManager.register(this.name.value, this.lastname.value, this.age.value, this.email.value);">
+                    <div class="form-group">
+                        <input type="text" name="name" placeholder="Անուն" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" name="lastname" placeholder="Ազգանուն" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <input type="number" name="age" placeholder="Տարիք" required min="5" max="99">
+                    </div>
+                    <div class="form-group">
+                        <input type="email" name="email" placeholder="Էլ. փոստ" required autocomplete="off">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Սկսել</button>
+                </form>
+            </div>
+
+            <div id="login-fields" style="width: 100%; display: none;">
+                <form id="login-form" onsubmit="event.preventDefault(); userManager.login(this.email.value);">
+                    <div class="form-group">
+                        <input type="email" name="email" placeholder="Ձեր էլ. փոստը" required autocomplete="off">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Մուտք գործել</button>
+                </form>
+            </div>
+
+            <p id="modal-toggle-text" style="margin-top: 20px; font-size: 0.9rem;">
+                Արդեն գրանցվա՞ծ եք: <a href="#" onclick="userManager.toggleModalMode('login')">Մուտք գործել</a>
+            </p>
         </div>
     </div>
 

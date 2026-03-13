@@ -11,6 +11,7 @@ class UserManager {
         this.allUsers = this.loadAllUsers();
         this.isAdmin = new URLSearchParams(window.location.search).get('admin') === 'true';
         this.apiUrl = window.API_CONFIG ? window.API_CONFIG.SCRIPT_URL : null;
+        this.modalMode = 'register'; // 'register' or 'login'
         this.init();
     }
 
@@ -19,10 +20,10 @@ class UserManager {
         this.syncOldWins();
         // Check if on index page and user is not logged in
         if (window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/') || window.location.pathname === '') {
+            this.renderDashboard(); // Always render board if on index
             if (!this.currentUser && !this.isAdmin) {
                 this.showRegistrationModal();
             } else {
-                this.renderDashboard();
                 this.updateWelcomeMessage();
             }
         }
@@ -109,25 +110,27 @@ class UserManager {
         }
     }
 
-    register(name, surname, age) {
-        // Check if user already exists (by name and surname)
+    register(name, lastname, age, email) {
+        // Check if user already exists (by name and lastname)
         const existingUser = this.allUsers.find(u =>
             u.name.toLowerCase() === name.toLowerCase() &&
-            u.surname.toLowerCase() === surname.toLowerCase()
+            u.lastname.toLowerCase() === lastname.toLowerCase()
         );
 
         if (existingUser) {
             // Use existing user instead of creating a new one
             this.currentUser = existingUser;
-            // Optionally update age if it changed
+            // Update fields if they changed
             this.currentUser.age = age;
+            this.currentUser.email = email;
             this.saveUser(this.currentUser);
         } else {
             const newUser = {
                 id: Date.now().toString(),
                 name: name,
-                surname: surname,
+                lastname: lastname,
                 age: age,
+                email: email,
                 wins: 0,
                 gamesWon: [] // ['lori', 'church', 'dendro', 'museum']
             };
@@ -169,10 +172,61 @@ class UserManager {
     }
 
     logout() {
-        localStorage.removeItem(UserManager.STORAGE_KEY_USER);
-        // Also clear individual game states
-        ['lori', 'church', 'dendro', 'museum'].forEach(id => localStorage.removeItem(`${id}_solved`));
-        window.location.reload();
+        if (confirm('Վստա՞հ եք, որ ուզում եք դուրս գալ հաշվից:')) {
+            localStorage.removeItem(UserManager.STORAGE_KEY_USER);
+            // Also clear individual game states
+            ['lori', 'church', 'dendro', 'museum'].forEach(id => localStorage.removeItem(`${id}_solved`));
+            this.currentUser = null;
+            location.reload();
+        }
+    }
+
+    toggleModalMode(mode) {
+        this.modalMode = mode;
+        const modalTitle = document.querySelector('.modal-card h2');
+        const modalDesc = document.querySelector('.modal-card > p');
+        const regFields = document.getElementById('reg-fields');
+        const loginFields = document.getElementById('login-fields');
+        const toggleText = document.getElementById('modal-toggle-text');
+
+        if (mode === 'login') {
+            modalTitle.textContent = 'Մուտք';
+            modalDesc.textContent = 'Մուտքագրեք ձեր էլ. փոստը՝ արդյունքները վերականգնելու համար';
+            regFields.style.display = 'none';
+            loginFields.style.display = 'block';
+            toggleText.innerHTML = 'Չունե՞ք հաշիվ: <a href="#" onclick="userManager.toggleModalMode(\'register\')">Գրանցվել</a>';
+        } else {
+            modalTitle.textContent = 'Գրանցում';
+            modalDesc.textContent = 'Մուտքագրեք ձեր տվյալները խաղը սկսելու համար';
+            regFields.style.display = 'block';
+            loginFields.style.display = 'none';
+            toggleText.innerHTML = 'Արդեն գրանցվա՞ծ եք: <a href="#" onclick="userManager.toggleModalMode(\'login\')">Մուտք գործել</a>';
+        }
+    }
+
+    async login(email) {
+        if (!email) return;
+        
+        // Refresh users from cloud first
+        await this.renderDashboard(); 
+
+        const user = this.allUsers.find(u => u.email && u.email.toLowerCase() === email.toLowerCase());
+        
+        if (user) {
+            this.currentUser = user;
+            localStorage.setItem(UserManager.STORAGE_KEY_USER, JSON.stringify(user));
+            // Sync local solve states if needed
+            user.gamesWon.forEach(gameId => localStorage.setItem(`${gameId}_solved`, 'true'));
+            
+            this.hideRegistrationModal();
+            this.updateWelcomeMessage();
+            this.renderDashboard();
+            alert(`Բարի վերադարձ, ${user.name}!`);
+            location.reload();
+        } else {
+            alert('Այս էլ. փոստով օգտատեր չի գտնվել: Խնդրում ենք գրանցվել:');
+            this.toggleModalMode('register');
+        }
     }
 
     clearAllData() {
@@ -200,7 +254,10 @@ class UserManager {
     updateWelcomeMessage() {
         const welcomeEl = document.getElementById('user-welcome');
         if (welcomeEl && this.currentUser) {
-            welcomeEl.textContent = `Բարի գալուստ, ${this.currentUser.name}!`;
+            welcomeEl.innerHTML = `
+                <span>Բարի գալուստ, ${this.currentUser.name}!</span>
+                <button onclick="userManager.logout()" class="logout-btn" title="Դուրս գալ">🚪</button>
+            `;
         }
     }
 
@@ -264,7 +321,7 @@ class UserManager {
                         <td>${rank}</td>
                         <td>
                             <span class="user-id-tag">ID: ${user.id.slice(-4)}</span>
-                            ${user.name} ${user.surname} ${isCurrentUser ? '(Դու)' : ''}
+                            ${user.name} ${user.lastname} ${isCurrentUser ? '(Դու)' : ''}
                             ${this.isAdmin ? `<button onclick="userManager.deleteUser('${user.id}')" style="background:none; border:none; color:#ff4d4d; cursor:pointer; margin-left:10px; font-size:1.2rem;">🗑️</button>` : ''}
                         </td>
                         <td>${user.wins}/4</td>
@@ -285,7 +342,7 @@ class UserManager {
                 <td>${userRank}</td>
                 <td>
                     <span class="user-id-tag">ID: ${this.currentUser.id.slice(-4)}</span>
-                    ${this.currentUser.name} ${this.currentUser.surname} (Դու)
+                    ${this.currentUser.name} ${this.currentUser.lastname} (Դու)
                     ${this.isAdmin ? `<button onclick="userManager.deleteUser('${this.currentUser.id}')" style="background:none; border:none; color:#ff4d4d; cursor:pointer; margin-left:10px; font-size:1.2rem;">🗑️</button>` : ''}
                 </td>
                 <td>${this.currentUser.wins}/4</td>
@@ -310,7 +367,7 @@ class UserManager {
                     <div class="champion-icon">🏆</div>
                     <div class="champion-name">
                         <span class="champion-id-tag">ID: ${user.id.slice(-4)}</span>
-                        ${user.name} ${user.surname} ${isCurrentUser ? '(Դու)' : ''}
+                        ${user.name} ${user.lastname} ${isCurrentUser ? '(Դու)' : ''}
                         ${this.isAdmin ? `<br><button onclick="userManager.deleteUser('${user.id}')" style="background:none; border:none; color:#ff4d4d; cursor:pointer; margin-top:5px; font-size:1.2rem;">🗑️</button>` : ''}
                     </div>
                     <div class="champion-status">Լոռվա Գանձերի Պահապան</div>
